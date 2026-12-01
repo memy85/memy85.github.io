@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>Training a multi-turn educator one call at a time</title>
+  <link rel="stylesheet" href="../../style.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", function () {
+      document.querySelectorAll("span.math").forEach(function (el) {
+        katex.render(el.textContent, el, {displayMode: el.classList.contains("display"), throwOnError: false});
+      });
+    });
+  </script>
+</head>
+<body>
+<main>
+  <p class="links"><a href="../noteaid-r1.html">&larr; NoteAid-r1</a></p>
+
+  <article>
+    <h1>Training a multi-turn educator one call at a time</h1>
+    <p class="pub-venue">December 1, 2026</p>
+
+<h2 id="the-short-version">The short version</h2>
+<p>Our patient educator is a chatbot that walks a patient through their
+discharge note. It is not one model producing one long transcript. A
+harness drives it, and each turn the same model is called twice: once to
+decide what to do next, and once to say it. We train it with a policy
+gradient in which <strong>each call is its own training row</strong>,
+and each row gets an advantage made of two parts:</p>
+<ul>
+<li>how much better the whole session went than the other sessions for
+the same case, and</li>
+<li>a price for the faults that <em>this call</em> made.</li>
+</ul>
+<p>The second part comes from a Lagrangian. We want the educator to
+cover the note, subject to a budget on faults such as ignoring the
+patient, repeating itself or saying something unsupported. Pricing that
+constraint turns it into a per-call penalty. The rest of this post
+derives the loss step by step.</p>
+<h2 id="the-setting-a-harness-driven-educator">The setting: a
+harness-driven educator</h2>
+<p>A <strong>case</strong> <span class="math inline">c</span> is a
+discharge note, a patient profile and a persona for a simulated patient.
+For each case we sample <span class="math inline">N = 8</span> sessions
+<span class="math inline">\tau_{1,c}, \dots, \tau_{8,c}</span> from the
+current policy <span class="math inline">\pi_\theta</span>.</p>
+<p>Each turn <span class="math inline">t</span> of a session has
+<strong>two actions from the same policy</strong>:</p>
+<ol type="1">
+<li>an <strong>update call</strong> <span
+class="math inline">a^u_t</span>, which returns a small JSON decision:
+it picks a legal move and updates the harness’s session state <span
+class="math inline">\sigma_t \to \sigma&#39;_t</span> (which topics are
+covered, what the patient asked, where the teaching stands);</li>
+<li>an <strong>utterance call</strong> <span
+class="math inline">a^y_t</span>, which writes the line actually said to
+the patient.</li>
+</ol>
+<p>The patient is a simulator that replies to the utterance: <span
+class="math inline">p_{t+1} \sim P_{\text{sim}}(\cdot \mid c, h_t,
+a^y_t)</span>.</p>
+<p>An action is one call’s whole output, so its log-probability is the
+sum over its tokens:</p>
+<p><span class="math display">\log \pi_\theta(a \mid s) = \sum_k \log
+\pi_\theta(a_k \mid s, a_{&lt;k}).</span></p>
+<h2 id="why-per-call-not-one-growing-sequence">Why per call, not one
+growing sequence</h2>
+<p>The usual picture of RL for language models is one prompt and one
+long completion. A harness breaks that picture. Before every call, the
+harness <strong>rebuilds the prompt</strong> from the case, the dialogue
+history <span class="math inline">h_t</span>, the session state and the
+retrieved evidence <span class="math inline">r_t</span>:</p>
+<p><span class="math display">s^u_t = \phi_u(c, h_t, \sigma_t, r_t),
+\qquad s^y_t = \phi_y(c, h_t, \sigma&#39;_t, r_t).</span></p>
+<p>So the model never sees one growing sequence. Each call sees a fresh
+observation that the harness assembled, and the two calls in a turn see
+different prompts. The natural unit of training is therefore the
+<strong>call</strong>: a (prompt, output) pair whose log-probability we
+can compute exactly, with no need to stitch the session into one
+sequence that the model never actually saw.</p>
+<p>Training per call has a second benefit: it lets us <strong>assign
+blame to the call that earned it</strong>. A session can cover the note
+well and still contain one utterance that ignored a patient’s question.
+With one sequence-level reward, that utterance is rewarded along with
+everything else. Per call, it can be penalized on its own.</p>
+<h2 id="what-we-want-cover-the-note-without-ignoring-the-patient">What
+we want: cover the note without ignoring the patient</h2>
+<p><strong>The session score.</strong> Each finished session gets one
+score:</p>
+<p><span class="math display">V(\tau) = \text{TCS} \times
+\left(\tfrac{1}{2} + \tfrac{1}{2} S\right).</span></p>
+<p>TCS is topic-checklist coverage, judged against the note: did the
+educator teach what the patient needs to know? <span
+class="math inline">S \in [0,1]</span> is a strategy judge that scores
+the six functions of patient-centered communication described by King
+and Hoppe (King &amp; Hoppe, 2013), plus warmth. Coverage is the main
+goal, and communication quality scales it by between one half and
+one.</p>
+<p><strong>Per-call faults.</strong> Separately, a judge scores each
+call for its <strong>own</strong> faults, <span
+class="math inline">\ell(s, a) \ge 0</span>:</p>
+<ul>
+<li><em>update calls</em>: skipping the patient’s request, setting up a
+repeat, reopening a point that was already covered;</li>
+<li><em>utterance calls</em>: ignoring the request, repeating,
+re-teaching; and, more seriously, saying something
+<strong>incorrect</strong>, <strong>unsupported</strong> (a fact about
+the patient that is in neither the note nor the evidence; true general
+medical knowledge is exempt) or <strong>unsafe</strong>.</li>
+</ul>
+<p>A partial fault counts 0.5.</p>
+<p><strong>The constrained problem.</strong> We want high session
+scores, but not at any price in faults:</p>
+<p><span class="math display">\max_\theta \; \mathbb{E}\big[V(\tau)\big]
+\quad \text{subject to} \quad \mathbb{E}\Big[\sum_{(s,a) \in \tau}
+\ell(s,a)\Big] \le \delta.</span></p>
+<p>This is the shape of a constrained Markov decision process. The
+constraint matters because the easiest way to raise coverage is to
+steamroll the patient: ignore their questions and keep teaching. The
+fault budget rules that out.</p>
+<h2 id="from-the-lagrangian-to-a-per-call-advantage">From the Lagrangian
+to a per-call advantage</h2>
+<p><strong>Step 1: price the constraint.</strong> The Lagrangian with
+multiplier <span class="math inline">\lambda \ge 0</span> is</p>
+<p><span class="math display">\mathcal{L}(\theta, \lambda) =
+\mathbb{E}\Big[V(\tau) - \lambda \sum_{(s,a)\in\tau} \ell(s,a)\Big] +
+\lambda\delta.</span></p>
+<p>We <strong>fix</strong> <span class="math inline">\lambda</span> for
+each training round instead of learning it by dual ascent: <span
+class="math inline">\lambda = 0.12</span> for the conversational faults,
+which is about the spread of <span class="math inline">V</span> among
+the eight sessions of one case, and <span class="math inline">\lambda =
+0.36</span> (three times as much) for incorrect, unsupported and unsafe
+statements. Dual ascent would move the price as training proceeds; with
+only three to six expensive rounds there is little room for it to
+settle, and a moving price makes it harder to tell what changed the
+model.</p>
+<p><strong>Step 2: take the policy gradient.</strong> Write the
+session’s priced return as</p>
+<p><span class="math display">R(\tau) = V(\tau) - \lambda
+\sum_{(s,a)\in\tau} \ell(s,a).</span></p>
+<p>By the score-function identity (Williams, 1992),</p>
+<p><span class="math display">\nabla_\theta \mathcal{L} =
+\mathbb{E}\Big[\sum_{(s,a)\in\tau} \nabla_\theta \log \pi_\theta(a \mid
+s)\, R(\tau)\Big].</span></p>
+<p>Every call in the session is weighted by the same number, <span
+class="math inline">R(\tau)</span>, which includes the faults of all
+calls, not only its own. Both calls of every turn appear in the sum,
+because both are actions of <span class="math inline">\pi_\theta</span>.
+The simulated patient and the harness are part of the environment, so
+they contribute no gradient.</p>
+<p><strong>Step 3: subtract a baseline.</strong> For each case we
+subtract the mean score of its eight sessions,</p>
+<p><span class="math display">b_c = \frac{1}{8}\sum_{i=1}^{8}
+V(\tau_{i,c}),</span></p>
+<p>which leaves the gradient unbiased and removes most of the difference
+in difficulty between cases. A session is judged against its siblings,
+not against an absolute bar. This is the group baseline of GRPO (Shao et
+al., 2024).</p>
+<p><strong>Step 4: give each call its own faults.</strong> In the
+gradient above, every call is multiplied by the faults of the
+<em>whole</em> session. We change this so that each call answers only
+for its own fault:</p>
+<ul>
+<li>Faults made <strong>before</strong> the call cannot be affected by
+it, so dropping them is exact: this is the usual reward-to-go argument,
+and the gradient stays unbiased.</li>
+<li>Faults made <strong>after</strong> the call could in principle be
+its consequence (a bad decision now can set up a repeat later). Dropping
+them is our choice, not a theorem: we give up that long-range credit in
+exchange for a clean signal about which call did what. The update call’s
+own fault list already includes “set up a repeat”, which recovers the
+most common case.</li>
+</ul>
+<p><strong>Step 5: the per-call advantage.</strong> For call type <span
+class="math inline">\kappa \in \{u, y\}</span> at turn <span
+class="math inline">t</span> of session <span
+class="math inline">i</span> of case <span
+class="math inline">c</span>:</p>
+<p><span class="math display">A^\kappa_{i,c,t} =
+\underbrace{\big[V(\tau_{i,c}) - b_c\big]}_{\text{shared by the whole
+session}} \;-\; \underbrace{\lambda\,\ell(s^\kappa_t,
+a^\kappa_t)}_{\text{this call&#39;s own faults}}.</span></p>
+<p>The bracket is the same for every call in the session. The two calls
+of one turn differ only in their own fault term. A good session with one
+bad line therefore pushes every call up except that line, which is
+pushed up less or pushed down.</p>
+<h2 id="the-loss">The loss</h2>
+<p>Each call becomes one training row with a clipped, KL-regularized
+objective in the style of PPO (Schulman et al., 2017) and GRPO (Shao et
+al., 2024), summed over the call’s tokens:</p>
+<p><span class="math display">L^\kappa_{i,c,t} = \frac{1}{Z} \sum_k
+\Big[\beta\,\mathrm{kl}_k - \min\big(\rho_k A,\; \mathrm{clip}(\rho_k,
+1-\epsilon, 1+\epsilon)\,A\big)\Big],</span></p>
+<p>where <span class="math inline">A = A^\kappa_{i,c,t}</span>, and</p>
+<ul>
+<li><span class="math inline">\rho_k = \pi_\theta(a_k \mid \cdot) /
+\pi_{\text{old}}(a_k \mid \cdot)</span> is the per-token probability
+ratio;</li>
+<li><span class="math inline">\mathrm{kl}_k = \exp(\log\pi_{\text{ref}}
+- \log\pi_\theta) - (\log\pi_{\text{ref}} - \log\pi_\theta) - 1</span>
+is the “k3” estimator of the KL divergence used in GRPO;</li>
+<li><span class="math inline">\pi_{\text{ref}} = \pi_{\text{old}}</span>
+is the model at the start of the round, whose log-probabilities are
+computed once and stored before the first step.</li>
+</ul>
+<p>The round’s objective, minimized, averages over all rows:</p>
+<p><span class="math display">J(\theta) = \frac{1}{N_{\text{rows}}}
+\sum_c \sum_i \sum_t \big[L^u_{i,c,t} + L^y_{i,c,t}\big].</span></p>
+<p>Update rows and utterance rows are simply terms of one sum, in the
+same way GRPO averages its <span class="math inline">G</span>
+completions into one loss. We train on shuffled batches of 16 rows, in
+one pass, with learning rate <span
+class="math inline">2\times10^{-6}</span> and <span
+class="math inline">\epsilon = 0.2</span>.</p>
+<h2 id="three-choices-from-dr.-grpo">Three choices from Dr. GRPO</h2>
+<p>We follow Dr. GRPO (Liu et al., 2025) on two normalizations.</p>
+<p><strong>A constant length normalizer.</strong> <span
+class="math inline">Z</span> is a constant (256), not the length of the
+output. Dividing by the output length <span
+class="math inline">|o|</span> means a short, good output gets a larger
+push per token and a long, bad one a smaller penalty per token. Over
+training this favors longer outputs, which in a patient conversation
+means longer, more tiring turns. A constant <span
+class="math inline">Z</span> treats every token the same.</p>
+<p><strong>No division by the standard deviation.</strong> GRPO divides
+each advantage by the standard deviation of its group. For us that would
+inflate exactly the cases where the eight sessions score alike, where
+the differences are mostly judge noise. We keep the raw difference from
+the case mean.</p>
+<p><strong>What the first step reduces to.</strong> On the first pass
+<span class="math inline">\pi_\theta = \pi_{\text{old}} =
+\pi_{\text{ref}}</span>, so <span class="math inline">\rho_k = 1</span>
+and <span class="math inline">\mathrm{kl}_k = 0</span>, and the gradient
+of one row is</p>
+<p><span class="math display">\nabla_\theta L = -\frac{A}{Z} \sum_k
+\nabla_\theta \log \pi_\theta(a_k \mid \cdot).</span></p>
+<p>This is REINFORCE with a per-case baseline. As an example, a 40-token
+utterance with <span class="math inline">A = +0.2</span> has each of its
+tokens pushed up by <span class="math inline">0.2/256</span>; a 10-token
+decision with <span class="math inline">A = -0.1</span> has each of its
+tokens pushed down by <span class="math inline">0.1/256</span>.</p>
+<h2 id="supervised-fine-tuning-as-a-special-case">Supervised fine-tuning
+as a special case</h2>
+<p>The same loss also covers the supervised stage. Fine-tuning on the
+best sessions is the case <span class="math inline">A = 1</span> for
+every call in a kept session and <span class="math inline">A = 0</span>
+otherwise, with no clipping and no KL term. Seen this way, the RL stage
+replaces a hard keep-or-drop filter with a graded signal: every session
+counts, in proportion to how much better or worse it went than its
+siblings, and every call is charged for its own faults.</p>
+<h2 id="what-this-design-gives-up">What this design gives up</h2>
+<ul>
+<li><strong>Long-range credit.</strong> A call is not charged for faults
+it causes later. The “set up a repeat” fault on update calls covers the
+most common case, but not all of them.</li>
+<li><strong>A fixed price.</strong> <span
+class="math inline">\lambda</span> does not adapt within a round, so the
+fault budget <span class="math inline">\delta</span> is met only
+approximately. Between rounds the price can be revisited.</li>
+<li><strong>Judges.</strong> Every signal (coverage, strategy, faults)
+comes from model judges, and the advantage is only as good as they are.
+Not normalizing by the standard deviation limits how much judge noise is
+amplified, but does not remove it.</li>
+</ul>
+<h2 id="references">References</h2>
+<ul>
+<li>King, A., &amp; Hoppe, R. B. (2013). “Best practice” for
+patient-centered communication: A narrative review. <em>Journal of
+Graduate Medical Education</em>, 5(3), 385–393. <a
+href="https://doi.org/10.4300/JGME-D-13-00072.1">doi:10.4300/JGME-D-13-00072.1</a></li>
+<li>Liu, Z., Chen, C., Li, W., Qi, P., Pang, T., Du, C., Lee, W. S.,
+&amp; Lin, M. (2025). Understanding R1-Zero-like training: A critical
+perspective. <em>arXiv preprint</em> <a
+href="https://arxiv.org/abs/2503.20783">arXiv:2503.20783</a></li>
+<li>Schulman, J., Wolski, F., Dhariwal, P., Radford, A., &amp; Klimov,
+O. (2017). Proximal policy optimization algorithms. <em>arXiv
+preprint</em> <a
+href="https://arxiv.org/abs/1707.06347">arXiv:1707.06347</a></li>
+<li>Shao, Z., Wang, P., Zhu, Q., Xu, R., Song, J., Bi, X., Zhang, H.,
+Zhang, M., Li, Y. K., Wu, Y., &amp; Guo, D. (2024). DeepSeekMath:
+Pushing the limits of mathematical reasoning in open language models.
+<em>arXiv preprint</em> <a
+href="https://arxiv.org/abs/2402.03300">arXiv:2402.03300</a></li>
+<li>Williams, R. J. (1992). Simple statistical gradient-following
+algorithms for connectionist reinforcement learning. <em>Machine
+Learning</em>, 8(3–4), 229–256. <a
+href="https://doi.org/10.1007/BF00992696">doi:10.1007/BF00992696</a></li>
+</ul>
+  </article>
+</main>
+</body>
+</html>
