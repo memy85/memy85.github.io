@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>Measuring how well patients understand their own notes</title>
+  <link rel="stylesheet" href="../../style.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", function () {
+      document.querySelectorAll("span.math").forEach(function (el) {
+        katex.render(el.textContent, el, {displayMode: el.classList.contains("display"), throwOnError: false});
+      });
+    });
+  </script>
+</head>
+<body>
+<main>
+  <p class="links"><a href="../noteaid-aqg.html">&larr; NoteAid-AQG</a></p>
+
+  <article>
+    <h1>Measuring how well patients understand their own notes</h1>
+    <p class="pub-venue">December 2, 2026</p>
+
+<h2 id="the-short-version">The short version</h2>
+<p>Patients can now read their own clinical notes, but we have no good
+way to measure whether they understand them. A fixed reading test does
+not help much here, because every patient reads a
+<strong>different</strong> note. A patient who gets 60% of the questions
+right on a hard note may understand more than one who gets 90% right on
+an easy note.</p>
+<p>We are building NoteAid-AQG, a pipeline that writes multiple-choice
+questions from a patient’s own note. This post describes the direction
+we have chosen for it: the <strong>Note Comprehension Score
+(NCS)</strong>. The idea is to treat each question as having a
+difficulty, to predict that difficulty from features of the note and the
+question, and to estimate the patient’s ability on a common scale. Then
+two patients who read different notes can be compared.</p>
+<h2 id="why-percent-correct-is-not-enough">Why percent correct is not
+enough</h2>
+<p>Percent correct mixes two things: how well the patient reads, and how
+hard the note and its questions are. A long note full of abbreviations
+and test results yields harder questions than a short note with three
+medication instructions. If we report percent correct, a patient with a
+hard note looks worse than they are.</p>
+<p>This matters for any use of the score. If a chatbot educator is meant
+to raise comprehension, we want to know whether it helped the patient,
+not whether the patient happened to get an easy note.</p>
+<h2 id="what-a-question-can-test-three-types">What a question can test:
+three types</h2>
+<p>Earlier versions of the pipeline sorted questions into four levels,
+from locating a fact to reasoning across several sentences. We replaced
+the levels with three <strong>types</strong>, because the levels were
+trying to do two jobs at once: describe what the question asks, and rank
+how hard it is. In the new design, difficulty is estimated, not
+assigned.</p>
+<ul>
+<li><strong>Fact.</strong> Can the patient find what the note
+states?</li>
+<li><strong>Paraphrase.</strong> Can the patient recognize what a note
+sentence means when it is said in other words?</li>
+<li><strong>Application.</strong> Can the patient use what the note says
+in a situation, possibly by combining information from more than one
+part of the note?</li>
+</ul>
+<p>The first two follow the logic of the Sentence Verification Technique
+(Royer, Hastings and Hook, 1979), which tests reading comprehension by
+asking whether a sentence matches the passage as written or as
+paraphrased. ComprehENotes (Lalor et al., 2018), an instrument for
+patients’ comprehension of EHR notes, also drew on this technique.
+Application questions cover inference, which sentence verification does
+not.</p>
+<h2 id="what-a-question-can-be-about-seven-topics">What a question can
+be about: seven topics</h2>
+<p>Questions are drawn from seven topics, all treated as equal:</p>
+<ol type="1">
+<li>diagnosis</li>
+<li>test results (only results the note explains; pending tests are left
+out)</li>
+<li>procedures</li>
+<li>medications</li>
+<li>self-care</li>
+<li>follow-up</li>
+<li>red flags (symptoms that should prompt a call or a visit)</li>
+</ol>
+<p>A note is usable only if at least three topics yield a usable
+question. Application questions may combine information across topics,
+for example a medication and an activity to avoid.</p>
+<h2 id="the-pipeline">The pipeline</h2>
+<ol type="1">
+<li><strong>Extract</strong> the parts of the note that belong to each
+of the seven topics.</li>
+<li><strong>Check</strong> that at least three topics have usable
+material.</li>
+<li><strong>Generate by blueprint.</strong> Each round draws three items
+at random and assigns each a question type, until the material runs out.
+Exactly how topics and types are balanced (the blueprint) is still
+open.</li>
+<li><strong>Judge.</strong> Two model judges check each question: the
+cited parts of the note must answer it, and the answer must not simply
+copy the note.</li>
+<li><strong>Bank</strong> the questions that pass.</li>
+<li><strong>Record features</strong> of the note and of each question,
+for the score.</li>
+</ol>
+<h2 id="the-score">The score</h2>
+<p>The score comes from item response theory. In a Rasch-family model,
+the chance that patient <span class="math inline">p</span> answers
+question <span class="math inline">q</span> correctly is</p>
+<p><span class="math display">
+P(\text{correct}_{pq}) = \sigma(\theta_p - b_q),
+</span></p>
+<p>where <span class="math inline">\sigma</span> is the logistic
+function, <span class="math inline">\theta_p</span> is the patient’s
+ability and <span class="math inline">b_q</span> is the question’s
+difficulty. The NCS is <span class="math inline">\theta_p</span>,
+reported with its standard error.</p>
+<p>The usual problem is that every question needs its own difficulty,
+estimated from many people answering it. Our questions are written for
+one patient’s note, so almost every question is answered once. We
+therefore <strong>predict</strong> difficulty from features, in the
+style of the linear logistic test model:</p>
+<p><span class="math display">
+b_q = \sum_k \beta_k \, x_{qk},
+</span></p>
+<p>where the features <span class="math inline">x_{qk}</span> describe
+the note (length, density of jargon and abbreviations, number of items,
+readability) and the question (type, topic, how many note spans it
+cites, how similar the distractors are to the answer). The weights <span
+class="math inline">\beta_k</span> are shared across all notes, so they
+can be estimated even though each question is new.</p>
+<p>If the features capture what makes a question hard, then <span
+class="math inline">\theta</span> is on the same scale for everyone,
+whatever note they read.</p>
+<h2 id="how-we-will-check-it">How we will check it</h2>
+<ul>
+<li><strong>Simulation.</strong> Simulated readers at different literacy
+levels answer questions from notes of different difficulty. We check
+that the estimated <span class="math inline">\theta</span> recovers the
+reader’s level.</li>
+<li><strong>Human study.</strong> Each participant takes two or three
+different notes. The main test: the gap in <span
+class="math inline">\theta</span> between a participant’s notes should
+<strong>not</strong> follow the notes’ difficulty gap, while the gap in
+raw percent correct should.</li>
+<li><strong>Other checks:</strong> whether two different notes give the
+same person similar scores (parallel-forms reliability), whether
+predicted difficulty matches observed difficulty, whether questions
+behave the same across note sources, and whether the NCS correlates with
+established health-literacy tests.</li>
+</ul>
+<h2 id="caveats..something-to-think-about">Caveats..(Something to think
+about)</h2>
+<ul>
+<li><strong>Assumed structure.</strong> The model assumes one underlying
+ability per patient. Comprehension of a medication list and of test
+results may not be the same skill.</li>
+<li><strong>Feature quality.</strong> The score is only comparable if
+the difficulty features capture what actually makes questions hard. If
+they miss something, notes that are hard in that way will still penalize
+their readers.</li>
+<li><strong>One answer per question.</strong> With almost every question
+answered once, the model leans on the features; it cannot correct an
+individual question that is harder than its features suggest.</li>
+</ul>
+<h2 id="what-comes-next">What comes next</h2>
+<p>The design is written, and the first of six code changes, generating
+application questions, is in review. Next come the blueprint, the
+feature recording and the simulation study.</p>
+<h2 id="references">References</h2>
+<ul>
+<li>Lalor, J. P., Wu, H., Chen, L., Mazor, K. M., &amp; Yu, H. (2018).
+ComprehENotes, an instrument to assess patient reading comprehension of
+electronic health record notes: Development and validation. <em>Journal
+of Medical Internet Research</em>, 20(4), e139.</li>
+<li>Royer, J. M., Hastings, C. N., &amp; Hook, C. (1979). A sentence
+verification technique for measuring reading comprehension. <a
+href="https://doi.org/10.1080/10862967909547341">doi:10.1080/10862967909547341</a></li>
+</ul>
+  </article>
+</main>
+</body>
+</html>
