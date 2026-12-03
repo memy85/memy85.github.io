@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>Changing course: measuring whether an intervention helps patients understand their notes</title>
+  <link rel="stylesheet" href="../../style.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", function () {
+      document.querySelectorAll("span.math").forEach(function (el) {
+        katex.render(el.textContent, el, {displayMode: el.classList.contains("display"), throwOnError: false});
+      });
+    });
+  </script>
+</head>
+<body>
+<main>
+  <p class="links"><a href="../noteaid-aqg.html">&larr; NoteAid-AQG</a></p>
+
+  <article>
+    <h1>Changing course: measuring whether an intervention helps patients understand their notes</h1>
+    <p class="pub-venue">December 3, 2026</p>
+
+<h2 id="the-short-version">The short version</h2>
+<p>Yesterday I wrote about the Note Comprehension Score, a way to
+compare how well patients understand their clinical notes even when
+every patient reads a different note. After another day with the design,
+I am changing which question comes first.</p>
+<p>The main question is now simpler: <strong>does an intervention, such
+as a chatbot that explains the note, help a patient understand their own
+note?</strong> Comparing patients who read different notes stays on the
+list, but as a second goal that I will claim only if it holds up.</p>
+<h2 id="why-the-change">Why the change</h2>
+<p>Comparing patients across different notes is hard. It needs a model
+that predicts how difficult each question is from features of the note
+and the question, and the comparison is only fair if those features
+capture what really makes a question hard. That is a research problem in
+its own right.</p>
+<p>Measuring an intervention’s effect does not need that model. If the
+same patient answers questions about the same note before and after the
+intervention, the note’s difficulty is the same both times and cancels
+out. The same holds when patients are randomly assigned to an
+intervention group and a control group: on average, the two groups read
+notes of the same difficulty. In both designs, plain percent correct is
+enough.</p>
+<p>So I am starting with the question that can be answered reliably, and
+keeping the harder one as a stretch goal.</p>
+<h2 id="how-a-before-and-after-test-works-on-one-note">How a
+before-and-after test works on one note</h2>
+<p>A patient cannot simply answer the same questions twice; the second
+time, they would partly remember their answers. Instead, the questions
+generated from a note are split into two matched halves. Both halves
+follow the same plan of topics and question types, and they are matched
+in difficulty. The patient answers one half before the intervention and
+the other half after it.</p>
+<h2 id="what-stays-the-same">What stays the same</h2>
+<p>The three question types are unchanged:</p>
+<ul>
+<li><strong>Fact.</strong> Can the patient find what the note
+states?</li>
+<li><strong>Paraphrase.</strong> Can the patient recognize what a note
+sentence means when it is said in other words?</li>
+<li><strong>Application.</strong> Can the patient use what the note says
+in a situation?</li>
+</ul>
+<h2 id="new-rules-for-questions">New rules for questions</h2>
+<ul>
+<li>Every question has one correct answer, determined by the note plus
+standard medical knowledge. A clinician could answer it.</li>
+<li>No question asks about something the note leaves out.</li>
+<li>A question must not be answerable without the note.</li>
+</ul>
+<p>I also dropped two exclusion rules I had planned. A patient who
+already knows their own condition well will do better on some questions,
+and I now count that as understanding rather than as noise. How much
+scores depend on prior knowledge will be measured and reported
+instead.</p>
+<h2 id="seven-topics">Seven topics</h2>
+<p>Questions come from seven topics, with no ranking between them:</p>
+<ol type="1">
+<li>medications</li>
+<li>self-care</li>
+<li>red flags (symptoms that should prompt a call or a visit)</li>
+<li>procedures (renamed from “surgeries”, and now including non-surgical
+procedures)</li>
+<li>follow-ups</li>
+<li>diagnoses (new): all of them, each labeled as the reason for the
+visit, an active problem, or past history</li>
+<li>test results (new): only results the note explains, with their
+purpose; pending tests are left out</li>
+</ol>
+<h2 id="a-narrower-start-discharge-summaries-only">A narrower start:
+discharge summaries only</h2>
+<p>The first version covers one kind of note: the discharge summary, the
+note written when a patient leaves the hospital. Different kinds of
+notes have different structures and purposes, and a method that works on
+one may not work on another. Other note types will be added one at a
+time, each tested before I claim the method works for it.</p>
+<h2 id="an-old-idea-picked-up-again">An old idea, picked up again</h2>
+<p>ComprehENotes (Lalor et al., 2018) built a test of how well patients
+understand clinical notes, using questions written by physicians and
+researchers. Its authors closed with a suggestion for future work: a
+model that generates questions for a specific patient from that
+patient’s own note, so the patient’s ability to read and understand
+their own notes can be evaluated. That is the direction this project
+takes.</p>
+<h2 id="what-comes-next">What comes next</h2>
+<p>The extraction step has been updated for the new topics and is being
+tested on a handful of notes. Next come the plan for balancing topics
+and question types, the matched halves, and the question bank.</p>
+<h2 id="references">References</h2>
+<ul>
+<li>Lalor, J. P., Wu, H., Chen, L., Mazor, K. M., &amp; Yu, H. (2018).
+ComprehENotes, an instrument to assess patient reading comprehension of
+electronic health record notes: development and validation. <em>Journal
+of Medical Internet Research</em>, 20(4), e139.</li>
+</ul>
+  </article>
+</main>
+</body>
+</html>
