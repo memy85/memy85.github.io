@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>What does it mean for a patient to understand more?</title>
+  <link rel="stylesheet" href="../../style.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", function () {
+      document.querySelectorAll("span.math").forEach(function (el) {
+        katex.render(el.textContent, el, {displayMode: el.classList.contains("display"), throwOnError: false});
+      });
+    });
+  </script>
+</head>
+<body>
+<main>
+  <p class="links"><a href="../noteaid-r1.html">&larr; NoteAid-r1</a></p>
+
+  <article>
+    <h1>What does it mean for a patient to understand more?</h1>
+    <p class="pub-venue">Draft &middot; December 21, 2026</p>
+
+<h2 id="the-question">The question</h2>
+<p>Our chatbot teaches patients about their own clinical notes. Did a
+patient understand more because of the conversation? And if one patient
+gained more than another, can we say why?</p>
+<p>To answer that, “understanding” needs a definition. My first idea was
+a capacity: one patient can hold 10 units, another 20, and each is
+“full” at their own limit. But I could not say what a unit of
+understanding is. Scoring answers to questions is easier to define.</p>
+<h2 id="definitions">Definitions</h2>
+<p>A note has <span class="math inline">n</span> points the patient
+should learn. For each point <span class="math inline">p_i</span> there
+is a question <span class="math inline">q_i</span> whose correct answer
+is <span class="math inline">p_i</span>. For example, <span
+class="math inline">p_i</span> is “take metformin with food” and <span
+class="math inline">q_i</span> is “How should you take your
+metformin?”</p>
+<p>After turn <span class="math inline">t</span> of the dialogue, we ask
+the simulated patient:</p>
+<p><span class="math display">A&#39;_i = \text{Patient}(D_{\le t},\,
+q_i,\, \phi).</span></p>
+<ul>
+<li><span class="math inline">D_{\le t}</span> is the dialogue so
+far.</li>
+<li><span class="math inline">\phi</span> is the patient’s persona: age,
+gender, education level and health literacy <span
+class="math inline">h</span>.</li>
+</ul>
+<p>The patient is given the question but not the point <span
+class="math inline">p_i</span>. Otherwise it could answer correctly
+about something nobody had taught it.</p>
+<p><strong>Understanding</strong> of point <span
+class="math inline">i</span> is how correct the answer is:</p>
+<p><span class="math display">U_t(p_i) = \text{correctness}(A&#39;_i,\,
+p_i) \in [0, 1].</span></p>
+<p>For the metformin example, “I take it when I eat a meal” scores 1,
+“with food, or maybe just water” scores 0.5, and both “I don’t know” and
+“on an empty stomach” score 0. So <span class="math inline">U</span>
+measures what the patient knows, not how dangerous a mistake is.</p>
+<p>The simulated patient is a language model that samples its replies,
+so the same inputs can give different answers. I therefore compare
+expected values.</p>
+<h2 id="the-assumption">The assumption</h2>
+<p><strong>(A1)</strong> Take two patients with the same dialogue and
+the same persona except for health literacy. If <span
+class="math inline">h_1 \le h_2</span>, then for every point <span
+class="math inline">i</span> and every turn <span
+class="math inline">t</span>, including <span class="math inline">t =
+0</span>,</p>
+<p><span class="math display">E[U_t(p_i) \mid D_{\le t}, h_1] \;\le\;
+E[U_t(p_i) \mid D_{\le t}, h_2].</span></p>
+<p>In words: at any moment, the patient with higher health literacy
+understands at least as well on average. The sign is <span
+class="math inline">\le</span> and not <span
+class="math inline">&lt;</span> because the two can be equal, for
+example when the dialogue never mentions the point, or explains it so
+simply that everyone gets it.</p>
+<p>This is an assumption, not a result. It can be tested in the
+simulator: fix the dialogue, change only <span
+class="math inline">h</span>, and compare the average scores.</p>
+<h2 id="the-gain">The gain</h2>
+<p>What the conversation added is the change from before the dialogue
+(<span class="math inline">t = 0</span>) to the last turn (<span
+class="math inline">t = T</span>):</p>
+<p><span class="math display">G = \frac{1}{n} \sum_{i=1}^{n} \big(
+U_T(p_i) - U_0(p_i) \big).</span></p>
+<p>A patient who goes from 0.2 to 0.6 gained more than one who goes from
+0.8 to 0.9, even though the second patient knows more at the end.</p>
+<h2 id="the-proposition">The proposition</h2>
+<p><strong>Proposition.</strong> Under (A1) alone, the order of <span
+class="math inline">E[G]</span> between a low-literacy and a
+high-literacy patient who receive the same dialogue cannot be
+decided.</p>
+<p><strong>Proof.</strong> It is enough to give two examples that both
+satisfy (A1) but order the gains in opposite ways. Take one point (<span
+class="math inline">n = 1</span>) and a one-turn dialogue (<span
+class="math inline">T = 1</span>), and let <span
+class="math inline">U</span> be 0 or 1, so that each number below is the
+chance of a correct answer.</p>
+<ol type="1">
+<li><em>Low literacy gains more.</em> Low: 0.2 to 0.6. High: 0.8 to 0.9.
+(A1) holds, since <span class="math inline">0.2 \le 0.8</span> and <span
+class="math inline">0.6 \le 0.9</span>. The gains are 0.4 and 0.1.</li>
+<li><em>High literacy gains more.</em> Low: 0.2 to 0.3. High: 0.7 to 1.
+(A1) holds, since <span class="math inline">0.2 \le 0.7</span> and <span
+class="math inline">0.3 \le 1</span>. The gains are 0.1 and 0.3.</li>
+</ol>
+<p>Both orders are possible, so (A1) does not determine the order. <span
+class="math inline">\blacksquare</span></p>
+<p>The reason is simple: (A1) compares the two patients’ <em>levels</em>
+at one moment, and <span class="math inline">G</span> is a
+<em>change</em>.</p>
+<h2 id="what-it-means-for-evaluation">What it means for evaluation</h2>
+<p>A larger average gain does not by itself mean a better educator.
+Literacy can also move the gain, in a direction (A1) does not tell us.
+If two educators taught different mixes of patients, their average gains
+are not directly comparable. Comparing them on the same patient and the
+same note avoids this problem.</p>
+<h2 id="what-is-still-open">What is still open</h2>
+<ul>
+<li>Who judges correctness, and how reliably?</li>
+<li>Is there a limit to what a patient can understand, or can simpler
+explanations and more turns raise it?</li>
+<li>What extra assumption would fix the order of the gains?</li>
+<li>Our training score rewards what the <em>educator did</em>: coverage
+and communication strategy. <span class="math inline">G</span> measures
+what the <em>patient gained</em>. For the same patient and note, do
+sessions with a higher training score also have a higher gain? That is
+the question I want to look at next.</li>
+</ul>
+  </article>
+</main>
+</body>
+</html>
