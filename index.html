@@ -8,58 +8,27 @@
 </head>
 <body>
 <main>
+  <nav class="banner">
+    <a href="index.html" aria-current="page">Home</a>
+    <a href="projects.html">Projects</a>
+  </nav>
+
   <header>
     <img class="photo" src="new.jpeg" alt="Won Seok Jang">
     <h1 class="name">Won Seok Jang</h1>
-    <p class="role" data-lang-content="en">PhD student, Computer Science, University of Massachusetts Lowell</p>
-    <p class="role" data-lang-content="ko" hidden>UMass Lowell 컴퓨터공학 박사과정</p>
+    <p class="role">PhD student@UMassLowell</p>
   </header>
 
   <!-- BEGIN ABOUT -->
   <section id="about">
-    <div data-lang-content="en">
-      <p>I'm a Computer Science PhD student at the University of Massachusetts Lowell, working on natural language processing for medicine. My research centers on patient-education chatbots and reinforcement learning for post-training large language models.</p>
-      <p>Before this I trained as a nurse (BSN) and earned an MS in biomedical informatics &mdash; the clinical side of the stack still shapes how I think about what makes these systems trustworthy.</p>
-    </div>
-    <div data-lang-content="ko" hidden>
-      <p>UMass Lowell 컴퓨터공학 박사과정에서 의료 분야 자연어처리를 연구하고 있습니다. 환자 교육 챗봇과 대형 언어모델을 위한 강화학습이 주된 관심사입니다.</p>
-      <p>박사과정 전에는 간호학과를 졸업하고 의료정보학 석사를 마쳤습니다.</p>
-    </div>
+    <p>I'm a Computer Science PhD student at the University of Massachusetts Lowell, working on natural language processing for medicine. My research centers on patient-education chatbots and reinforcement learning for post-training large language models.</p>
+    <p>Before this I trained as a nurse (BSN) and earned an MS in biomedical informatics &mdash; the clinical side of the stack still shapes how I think about what makes these systems trustworthy.</p>
   </section>
   <!-- END ABOUT -->
   <p class="links">
     <a href="mailto:WonSeok_Jang@student.uml.edu">WonSeok_Jang@student.uml.edu</a>
     / <a href="cv.pdf">CV</a>
-    <span class="lang-toggle" role="group" aria-label="Language">
-      / <button type="button" data-lang="en" class="active">English</button>
-      / <button type="button" data-lang="ko">한국어</button>
-    </span>
   </p>
-
-  <section id="projects">
-    <h2 data-lang-content="en">Ongoing projects</h2>
-    <h2 data-lang-content="ko" hidden>진행 중인 프로젝트</h2>
-    <ol class="pubs">
-      <li>
-        <div class="pub-title"><a href="blog/noteaid-r1.html">NoteAid-r1</a></div>
-        <div class="pub-authors">
-          A patient-education chatbot that helps patients understand their own clinical notes, trained with reinforcement learning.
-        </div>
-      </li>
-      <li>
-        <div class="pub-title"><a href="blog/noteaid-aqg.html">NoteAid-AQG</a></div>
-        <div class="pub-authors">
-          Automatically generating personalized multiple-choice questions that check whether a patient understands their own clinical note.
-        </div>
-      </li>
-      <li>
-        <div class="pub-title"><a href="blog/patient-world-model.html">Patient World Model</a></div>
-        <div class="pub-authors">
-          Virtual patients built as world models: simulated patients realistic enough to train and evaluate medical AI systems.
-        </div>
-      </li>
-    </ol>
-  </section>
 
   <section id="publications">
     <h2>Publications</h2>
@@ -134,47 +103,32 @@
     <!-- END PUBLICATIONS -->
   </section>
 
+  <section id="datasets">
+    <h2>Datasets</h2>
+    <ol class="pubs">
+      <li>
+        <div class="pub-title"><a href="https://doi.org/10.13026/0tf4-ny14">MIMIC-IV-Ext-DischargeBench: Dataset for Pre-Deployment Evaluation of LLM Discharge Educators through Patient Simulation</a></div>
+        <div class="pub-authors"><strong>Won Seok Jang</strong>, Zonghai Yao, Hong Yu</div>
+        <div class="pub-venue">PhysioNet, 2026</div>
+      </li>
+    </ol>
+  </section>
+
   <section id="service">
     <h2>Service</h2>
     <ul class="service-list">
       <li>
-        <span data-lang-content="en">Reviewer, ACL Rolling Review (ARR)</span>
-        <span data-lang-content="ko" hidden>ACL Rolling Review (ARR) 리뷰어</span>
+        Reviewer, ACL Rolling Review (ARR)
       </li>
       <li>
-        <span data-lang-content="en">Research mentoring &amp; advice</span>
-        <span data-lang-content="ko" hidden>연구 멘토링 및 자문</span>
+        Research mentoring &amp; advice
       </li>
       <li>
-        <span data-lang-content="en">Research collaboration</span>
-        <span data-lang-content="ko" hidden>연구 협업</span>
+        Research collaboration
       </li>
     </ul>
   </section>
 
 </main>
-<script>
-  (function () {
-    var buttons = document.querySelectorAll('.lang-toggle button');
-    var contents = document.querySelectorAll('[data-lang-content]');
-    function setLang(lang) {
-      buttons.forEach(function (b) {
-        b.classList.toggle('active', b.getAttribute('data-lang') === lang);
-      });
-      contents.forEach(function (c) {
-        c.hidden = c.getAttribute('data-lang-content') !== lang;
-      });
-      try { localStorage.setItem('site-lang', lang); } catch (e) {}
-    }
-    buttons.forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        setLang(btn.getAttribute('data-lang'));
-      });
-    });
-    var saved = null;
-    try { saved = localStorage.getItem('site-lang'); } catch (e) {}
-    if (saved === 'ko' || saved === 'en') setLang(saved);
-  })();
-</script>
 </body>
 </html>

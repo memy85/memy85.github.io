@@ -1,19 +1,44 @@
-:root {
-  --fg: #333;
-  --muted: #555;
-  --link: #007bb6;
-  --link-hover: #0000cc;
-  --bg: #fff;
+@font-face {
+  font-family: "EB Garamond";
+  src: url("fonts/EBGaramond-Regular.woff2") format("woff2");
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --fg: #ddd;
-    --muted: #aaa;
-    --link: #4fb3e8;
-    --link-hover: #8fd0ff;
-    --bg: #161616;
-  }
+@font-face {
+  font-family: "EB Garamond";
+  src: url("fonts/EBGaramond-Bold.woff2") format("woff2");
+  font-weight: bold;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "EB Garamond";
+  src: url("fonts/EBGaramond-Italic.woff2") format("woff2");
+  font-weight: normal;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "EB Garamond";
+  src: url("fonts/EBGaramond-BoldItalic.woff2") format("woff2");
+  font-weight: bold;
+  font-style: italic;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: dark;
+  --fg: #efe4d2;
+  --muted: #c4b39c;
+  --link: #e9b872;
+  --link-hover: #ffdca8;
+  --bg: #2e231b;
+  --line: #7a6552;
+  --button: #4d3c2f;
 }
 
 html, body {
@@ -21,8 +46,8 @@ html, body {
   padding: 0;
   background: var(--bg);
   color: var(--fg);
-  font-family: "Helvetica Neue", Helvetica, Arial, "Noto Sans KR", "Apple SD Gothic Neo", sans-serif;
-  font-size: 15px;
+  font-family: "EB Garamond", Garamond, "Times New Roman", serif;
+  font-size: 19px;
   line-height: 1.45;
 }
 
@@ -33,21 +58,38 @@ main {
 
 a {
   color: var(--link);
-  text-decoration: none;
+  text-decoration: underline;
 }
 
 a:hover { color: var(--link-hover); }
+
+.banner {
+  margin: 0 0 2rem;
+  padding: 0 0 0.8rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.banner a {
+  display: inline-block;
+  padding: 0.2rem 1rem;
+  border: 2px outset var(--line);
+  background: var(--button);
+  color: var(--fg);
+  text-decoration: none;
+}
+
+.banner a:active, .banner a[aria-current] { border-style: inset; background: #3c2e24; }
 
 .photo {
   float: right;
   width: 240px;
   margin-right: -310px;
-  border-radius: 3px;
+  border: 1px solid var(--line);
 }
 
 h1.name {
-  font-size: 30px;
-  font-weight: 500;
+  font-size: 32px;
+  font-weight: bold;
   margin: 0 0 0.4rem;
 }
 
@@ -60,22 +102,11 @@ h1.name {
 
 .links { margin: 0 0 0.5rem; }
 
-.lang-toggle button {
-  font: inherit;
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--link);
-  cursor: pointer;
-}
-
-.lang-toggle button:hover { color: var(--link-hover); }
-.lang-toggle button.active { color: var(--fg); cursor: default; }
-
 h2 {
-  font-size: 155%;
-  font-weight: 500;
+  font-size: 135%;
+  font-weight: bold;
   margin: 2rem 0 1rem;
+  border-bottom: 1px solid var(--line);
 }
 
 ol.pubs {
@@ -87,8 +118,6 @@ ol.pubs {
 ol.pubs li { margin: 0 0 1.1rem; }
 
 .pub-title { font-weight: bold; }
-.pub-title a { color: var(--fg); }
-.pub-title a:hover { color: var(--link-hover); }
 
 .pub-authors strong { font-weight: bold; }
 
