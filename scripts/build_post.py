@@ -6,7 +6,7 @@ import datetime, html, pathlib, re, sys
 import markdown
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-PROJECTS = {"noteaid-r1": "NoteAid-r1", "noteaid-aqg": "NoteAid-AQG",
+PROJECTS = {"noteaid-r1": "NoteAid-R1", "noteaid-aqg": "NoteAid-AQG",
             "patient-world-model": "Patient World Model"}
 
 draft = pathlib.Path(sys.argv[1])
